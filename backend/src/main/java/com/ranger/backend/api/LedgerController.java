@@ -5,6 +5,7 @@ import jakarta.validation.Valid;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.CacheControl;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -26,6 +27,23 @@ public class LedgerController {
     @PatchMapping("/receipts/{receiptId}/items/{itemId}") public ResponseEntity<Void> item(@AuthenticationPrincipal Jwt user,
             @PathVariable UUID receiptId,@PathVariable UUID itemId,@RequestBody Models.ItemUpdate update){
         ledger.updateItem(user.getSubject(),receiptId,itemId,update.junkFood()); return ResponseEntity.noContent().build();
+    }
+    /** Records a refund against a purchase. An empty body refunds the full remaining amount. */
+    @PostMapping("/receipts/{receiptId}/refund") public ResponseEntity<Models.Receipt> refund(@AuthenticationPrincipal Jwt user,
+            @PathVariable UUID receiptId, @Valid @RequestBody(required=false) Models.RefundRequest request){
+        Models.Receipt created=ledger.markRefund(user.getSubject(),receiptId,request == null ? null : request.amount());
+        return ResponseEntity.status(HttpStatus.CREATED).body(created);
+    }
+    /** Reclassifies a purchase as a transfer between the user's own accounts, or back to spending. */
+    @PatchMapping("/receipts/{receiptId}/kind") public Models.Receipt kind(@AuthenticationPrincipal Jwt user,
+            @PathVariable UUID receiptId, @Valid @RequestBody Models.KindRequest request){
+        return ledger.setKind(user.getSubject(),receiptId,request.kind());
+    }
+    /** Money put toward an investment; appears in the Stash and never in spending. */
+    @PostMapping("/investments") public ResponseEntity<Models.Receipt> investment(@AuthenticationPrincipal Jwt user,
+            @Valid @RequestBody Models.InvestmentRequest request){
+        Models.Receipt created=ledger.addInvestment(user.getSubject(),request.name(),request.amount(),request.occurredAt());
+        return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
     @DeleteMapping("/receipts/{receiptId}") public ResponseEntity<Void> delete(@AuthenticationPrincipal Jwt user,@PathVariable UUID receiptId){
         ledger.deleteOne(user.getSubject(),receiptId); return ResponseEntity.noContent().build();

@@ -10,4 +10,6 @@ public interface ReceiptRepository extends JpaRepository<LedgerReceipt, UUID> {
     Optional<LedgerReceipt> findByIdAndOwnerUid(UUID id, String ownerUid);
     boolean existsByOwnerUidAndSourceKey(String ownerUid, String sourceKey);
     long deleteByOwnerUid(String ownerUid);
+    /** Refunds recorded against one receipt; used to prevent over-refunding without loading the whole ledger. */
+    List<LedgerReceipt> findByOwnerUidAndRelatedReceiptId(String ownerUid, UUID relatedReceiptId);
 }
